@@ -1,0 +1,14 @@
+# YOLO Object Detection System
+# Required dependencies
+
+# Core
+opencv-python>=4.8.0
+ultralytics>=8.0.0
+numpy>=1.24.0
+
+# Web dashboard
+flask>=3.0.0
+
+# For GPU acceleration (optional, uncomment if using CUDA)
+# torch>=2.0.0
+# torchvision>=0.15.0

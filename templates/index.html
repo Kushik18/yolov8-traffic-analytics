@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YOLO Detection Dashboard</title>
+    <style>
+        :root {
+            --bg-primary: #1a1a2e;
+            --bg-secondary: #16213e;
+            --bg-tertiary: #0f3460;
+            --bg-card: rgba(255, 255, 255, 0.05);
+            --bg-card-hover: rgba(255, 255, 255, 0.08);
+            --text-primary: #e8e8e8;
+            --text-secondary: #888;
+            --border-color: rgba(255, 255, 255, 0.1);
+            --accent-gradient: linear-gradient(90deg, #00d4ff, #7c3aed, #f472b6);
+        }
+
+        [data-theme="light"] {
+            --bg-primary: #f5f7fa;
+            --bg-secondary: #e8ecf1;
+            --bg-tertiary: #dde3ea;
+            --bg-card: rgba(255, 255, 255, 0.9);
+            --bg-card-hover: rgba(255, 255, 255, 1);
+            --text-primary: #1a1a2e;
+            --text-secondary: #555;
+            --border-color: rgba(0, 0, 0, 0.1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, var(--bg-primary) 0%, var(--bg-secondary) 50%, var(--bg-tertiary) 100%);
+            min-height: 100vh;
+            color: var(--text-primary);
+            transition: all 0.3s ease;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 15px;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 0;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        h1 {
+            font-size: clamp(1.5rem, 4vw, 2.2rem);
+            background: var(--accent-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .header-controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            background: var(--bg-card);
+            color: var(--text-primary);
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn:hover {
+            background: var(--bg-card-hover);
+            transform: translateY(-1px);
+        }
+
+        .btn.active {
+            background: #7c3aed;
+            border-color: #7c3aed;
+        }
+
+        /* View Mode Tabs */
+        .view-tabs {
+            display: flex;
+            gap: 5px;
+        }
+
+        .view-tabs .btn {
+            padding: 6px 12px;
+            font-size: 0.8rem;
+        }
+
+        /* Main Dashboard Grid */
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr 320px;
+            gap: 20px;
+        }
+
+        /* Multi-Camera Grid */
+        .camera-grid {
+            display: grid;
+            gap: 15px;
+        }
+
+        .camera-grid.single {
+            grid-template-columns: 1fr;
+        }
+
+        .camera-grid.dual {
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .camera-grid.quad {
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .video-container {
+            background: var(--bg-card);
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+        }
+
+        .video-header {
+            padding: 10px 15px;
+            background: rgba(0, 0, 0, 0.3);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.85rem;
+        }
+
+        .live-indicator {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            background: #ef4444;
+            border-radius: 50%;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+
+            50% {
+                opacity: 0.5;
+                transform: scale(1.2);
+            }
+        }
+
+        .video-feed {
+            width: 100%;
+            display: block;
+        }
+
+        /* ROI Overlay */
+        .video-wrapper {
+            position: relative;
+        }
+
+        .roi-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .roi-canvas.drawing {
+            pointer-events: auto;
+            cursor: crosshair;
+        }
+
+        .roi-controls {
+            padding: 8px 15px;
+            background: rgba(0, 0, 0, 0.2);
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .roi-controls .btn {
+            padding: 5px 10px;
+            font-size: 0.75rem;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .card {
+            background: var(--bg-card);
+            border-radius: 12px;
+            padding: 15px;
+            border: 1px solid var(--border-color);
+        }
+
+        .card-title {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+            margin-bottom: 12px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .stat-item {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            padding: 12px 10px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 1.6rem;
+            font-weight: 700;
+        }
+
+        .stat-label {
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+            margin-top: 3px;
+        }
+
+        .stat-people {
+            color: #10b981;
+        }
+
+        .stat-vehicles {
+            color: #f59e0b;
+        }
+
+        .stat-in {
+            color: #3b82f6;
+        }
+
+        .stat-out {
+            color: #ef4444;
+        }
+
+        .status-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .status-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 10px;
+            background: rgba(0, 0, 0, 0.15);
+            border-radius: 6px;
+            font-size: 0.85rem;
+        }
+
+        .status-badge {
+            padding: 3px 10px;
+            border-radius: 15px;
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
+
+        .badge-on {
+            background: rgba(16, 185, 129, 0.2);
+            color: #10b981;
+        }
+
+        .badge-off {
+            background: rgba(239, 68, 68, 0.2);
+            color: #ef4444;
+        }
+
+        .alerts-list {
+            max-height: 150px;
+            overflow-y: auto;
+        }
+
+        .alert-item {
+            background: rgba(239, 68, 68, 0.1);
+            border-left: 3px solid #ef4444;
+            padding: 8px 10px;
+            margin-bottom: 6px;
+            border-radius: 0 6px 6px 0;
+            font-size: 0.8rem;
+        }
+
+        .alert-time {
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+        }
+
+        .no-alerts {
+            color: #666;
+            font-style: italic;
+            text-align: center;
+            padding: 15px;
+            font-size: 0.85rem;
+        }
+
+        .keyboard-help {
+            font-size: 0.8rem;
+            line-height: 1.6;
+        }
+
+        .key {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: monospace;
+            font-size: 0.75rem;
+        }
+
+        /* Historical Playback */
+        .playback-section {
+            display: none;
+        }
+
+        .playback-section.active {
+            display: block;
+        }
+
+        .playback-controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+
+        .playback-slider {
+            flex: 1;
+            min-width: 150px;
+            height: 6px;
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 3px;
+        }
+
+        .playback-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            background: #7c3aed;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        select,
+        input[type="file"] {
+            padding: 6px 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            background: var(--bg-card);
+            color: var(--text-primary);
+            font-size: 0.85rem;
+        }
+
+        /* ROI Zone List */
+        .roi-list {
+            margin-top: 10px;
+        }
+
+        .roi-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 8px;
+            background: rgba(0, 0, 0, 0.15);
+            border-radius: 4px;
+            margin-bottom: 4px;
+            font-size: 0.8rem;
+        }
+
+        .roi-item .btn {
+            padding: 2px 6px;
+            font-size: 0.7rem;
+        }
+
+        /* Mobile Responsive */
+        @media (max-width: 900px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+
+            .sidebar {
+                order: 2;
+            }
+
+            .camera-grid.dual,
+            .camera-grid.quad {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 500px) {
+            .container {
+                padding: 10px;
+            }
+
+            header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .stat-value {
+                font-size: 1.3rem;
+            }
+
+            .header-controls {
+                width: 100%;
+                justify-content: space-between;
+            }
+        }
+    </style>
+</head>
+
+<body data-theme="dark">
+    <div class="container">
+        <header>
+            <div class="header-left">
+                <h1>🎯 YOLO Dashboard</h1>
+                <div class="view-tabs">
+                    <button class="btn active" onclick="setView('single')" id="view-single">1 Cam</button>
+                    <button class="btn" onclick="setView('dual')" id="view-dual">2 Cam</button>
+                    <button class="btn" onclick="setView('quad')" id="view-quad">4 Cam</button>
+                </div>
+            </div>
+            <div class="header-controls">
+                <button class="btn" onclick="togglePlayback()" id="playback-btn">📼 Playback</button>
+                <button class="btn" onclick="toggleTheme()" id="theme-btn">🌙 Dark</button>
+            </div>
+        </header>
+
+        <div class="dashboard">
+            <div class="main-content">
+                <!-- Live View -->
+                <div class="camera-grid single" id="camera-grid">
+                    <div class="video-container" id="cam-1">
+                        <div class="video-header">
+                            <div class="live-indicator">
+                                <div class="live-dot"></div>
+                                <span>Camera 1 - LIVE</span>
+                            </div>
+                            <span id="fps-display">-- FPS</span>
+                        </div>
+                        <div class="video-wrapper">
+                            <img src="/video_feed" alt="Video Feed" class="video-feed" id="video-1">
+                            <canvas class="roi-canvas" id="roi-canvas-1"></canvas>
+                        </div>
+                        <div class="roi-controls">
+                            <button class="btn" onclick="startDrawROI(1)">✏️ Draw Zone</button>
+                            <button class="btn" onclick="clearROI(1)">🗑️ Clear</button>
+                            <button class="btn" onclick="saveROI(1)">💾 Save</button>
+                            <span id="roi-status-1" style="font-size:0.75rem; color:#888;">No zones</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Playback Section -->
+                <div class="playback-section" id="playback-section">
+                    <div class="card">
+                        <div class="card-title">📼 Historical Playback</div>
+                        <input type="file" id="video-file" accept="video/*" onchange="loadVideo()"
+                            style="width:100%; margin-bottom:10px;">
+                        <video id="playback-video" class="video-feed" controls style="display:none;"></video>
+                        <div class="playback-controls">
+                            <button class="btn" onclick="playbackControl('prev')">⏮️</button>
+                            <button class="btn" onclick="playbackControl('play')" id="play-btn">▶️</button>
+                            <button class="btn" onclick="playbackControl('next')">⏭️</button>
+                            <input type="range" class="playback-slider" id="playback-slider" min="0" max="100"
+                                value="0">
+                            <span id="playback-time">0:00 / 0:00</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sidebar">
+                <div class="card">
+                    <div class="card-title">📊 Detection Stats</div>
+                    <div class="stats-grid">
+                        <div class="stat-item">
+                            <div class="stat-value stat-people" id="people-count">0</div>
+                            <div class="stat-label">People</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value stat-vehicles" id="vehicle-count">0</div>
+                            <div class="stat-label">Vehicles</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value stat-in" id="zone-in">0</div>
+                            <div class="stat-label">Zone IN</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value stat-out" id="zone-out">0</div>
+                            <div class="stat-label">Zone OUT</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title">⚙️ System Status</div>
+                    <div class="status-list">
+                        <div class="status-item">
+                            <span>FPS</span>
+                            <span style="color:#8b5cf6;" id="fps-value">--</span>
+                        </div>
+                        <div class="status-item">
+                            <span>Confidence</span>
+                            <span style="color:#ec4899;" id="conf-value">0.40</span>
+                        </div>
+                        <div class="status-item">
+                            <span>Recording</span>
+                            <span class="status-badge badge-off" id="recording-status">OFF</span>
+                        </div>
+                        <div class="status-item">
+                            <span>Tracking</span>
+                            <span class="status-badge badge-on" id="tracking-status">ON</span>
+                        </div>
+                        <div class="status-item">
+                            <span>Alerts</span>
+                            <span class="status-badge badge-on" id="alerts-status">ON</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title">📍 ROI Zones</div>
+                    <div class="roi-list" id="roi-list">
+                        <div class="no-alerts">No zones defined</div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title">⚠️ Recent Alerts</div>
+                    <div class="alerts-list" id="alerts-list">
+                        <div class="no-alerts">No alerts triggered</div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title">⌨️ Keyboard</div>
+                    <div class="keyboard-help">
+                        <span class="key">Q</span> Quit
+                        <span class="key">S</span> Screenshot
+                        <span class="key">R</span> Record<br>
+                        <span class="key">+/-</span> Confidence
+                        <span class="key">H</span> Help
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Theme Toggle
+        function toggleTheme() {
+            const body = document.body;
+            const btn = document.getElementById('theme-btn');
+            if (body.dataset.theme === 'dark') {
+                body.dataset.theme = 'light';
+                btn.textContent = '☀️ Light';
+            } else {
+                body.dataset.theme = 'dark';
+                btn.textContent = '🌙 Dark';
+            }
+            localStorage.setItem('theme', body.dataset.theme);
+        }
+
+        // Load saved theme
+        const savedTheme = localStorage.getItem('theme') || 'dark';
+        document.body.dataset.theme = savedTheme;
+        document.getElementById('theme-btn').textContent = savedTheme === 'dark' ? '🌙 Dark' : '☀️ Light';
+
+        // Multi-Camera View
+        function setView(mode) {
+            const grid = document.getElementById('camera-grid');
+            grid.className = 'camera-grid ' + mode;
+
+            document.querySelectorAll('.view-tabs .btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('view-' + mode).classList.add('active');
+
+            // Add/remove camera containers based on view
+            const cams = { single: 1, dual: 2, quad: 4 }[mode];
+            updateCameraGrid(cams);
+        }
+
+        function updateCameraGrid(count) {
+            const grid = document.getElementById('camera-grid');
+            const existing = grid.querySelectorAll('.video-container').length;
+
+            for (let i = existing + 1; i <= count; i++) {
+                const container = document.createElement('div');
+                container.className = 'video-container';
+                container.id = 'cam-' + i;
+                container.innerHTML = `
+                    <div class="video-header">
+                        <div class="live-indicator">
+                            <div class="live-dot" style="background:#888;"></div>
+                            <span>Camera ${i} - Inactive</span>
+                        </div>
+                    </div>
+                    <div class="video-wrapper">
+                        <div style="padding:50px; text-align:center; color:#666;">
+                            Camera ${i} not connected<br>
+                            <small>Use --source to add cameras</small>
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(container);
+            }
+
+            // Remove extra cameras
+            while (grid.querySelectorAll('.video-container').length > count) {
+                grid.lastChild.remove();
+            }
+        }
+
+        // Playback Toggle
+        let playbackMode = false;
+        function togglePlayback() {
+            playbackMode = !playbackMode;
+            document.getElementById('playback-section').classList.toggle('active', playbackMode);
+            document.getElementById('camera-grid').style.display = playbackMode ? 'none' : 'grid';
+            document.getElementById('playback-btn').classList.toggle('active', playbackMode);
+        }
+
+        function loadVideo() {
+            const file = document.getElementById('video-file').files[0];
+            if (file) {
+                const video = document.getElementById('playback-video');
+                video.src = URL.createObjectURL(file);
+                video.style.display = 'block';
+                video.onloadedmetadata = () => updatePlaybackTime();
+                video.ontimeupdate = () => updatePlaybackTime();
+            }
+        }
+
+        function playbackControl(action) {
+            const video = document.getElementById('playback-video');
+            if (action === 'play') {
+                if (video.paused) { video.play(); document.getElementById('play-btn').textContent = '⏸️'; }
+                else { video.pause(); document.getElementById('play-btn').textContent = '▶️'; }
+            } else if (action === 'prev') { video.currentTime = Math.max(0, video.currentTime - 5); }
+            else if (action === 'next') { video.currentTime = Math.min(video.duration, video.currentTime + 5); }
+        }
+
+        function updatePlaybackTime() {
+            const video = document.getElementById('playback-video');
+            const slider = document.getElementById('playback-slider');
+            const time = document.getElementById('playback-time');
+            slider.value = (video.currentTime / video.duration) * 100 || 0;
+            const format = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+            time.textContent = format(video.currentTime) + ' / ' + format(video.duration || 0);
+        }
+
+        document.getElementById('playback-slider').oninput = function () {
+            const video = document.getElementById('playback-video');
+            video.currentTime = (this.value / 100) * video.duration;
+        };
+
+        // ROI Drawing
+        let roiZones = {};
+        let isDrawing = false;
+        let currentCam = null;
+        let startPoint = null;
+
+        function startDrawROI(camId) {
+            currentCam = camId;
+            const canvas = document.getElementById('roi-canvas-' + camId);
+            canvas.classList.add('drawing');
+            document.getElementById('roi-status-' + camId).textContent = 'Click to draw...';
+        }
+
+        function clearROI(camId) {
+            roiZones[camId] = [];
+            const canvas = document.getElementById('roi-canvas-' + camId);
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            updateROIList();
+            document.getElementById('roi-status-' + camId).textContent = 'No zones';
+        }
+
+        function saveROI(camId) {
+            localStorage.setItem('roi-zones', JSON.stringify(roiZones));
+            document.getElementById('roi-status-' + camId).textContent = 'Saved!';
+            setTimeout(() => {
+                document.getElementById('roi-status-' + camId).textContent = (roiZones[camId]?.length || 0) + ' zones';
+            }, 1000);
+        }
+
+        function updateROIList() {
+            const list = document.getElementById('roi-list');
+            const allZones = Object.entries(roiZones).flatMap(([cam, zones]) =>
+                zones.map((z, i) => ({ cam, i, ...z }))
+            );
+            if (allZones.length === 0) {
+                list.innerHTML = '<div class="no-alerts">No zones defined</div>';
+            } else {
+                list.innerHTML = allZones.map(z => `
+                    <div class="roi-item">
+                        <span>Zone ${z.i + 1} (Cam ${z.cam})</span>
+                        <button class="btn" onclick="deleteZone(${z.cam}, ${z.i})">✕</button>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function deleteZone(cam, index) {
+            roiZones[cam].splice(index, 1);
+            redrawROI(cam);
+            updateROIList();
+        }
+
+        function redrawROI(camId) {
+            const canvas = document.getElementById('roi-canvas-' + camId);
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            (roiZones[camId] || []).forEach((zone, i) => {
+                ctx.strokeStyle = '#f472b6';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([5, 5]);
+                ctx.strokeRect(zone.x, zone.y, zone.w, zone.h);
+                ctx.fillStyle = 'rgba(244, 114, 182, 0.15)';
+                ctx.fillRect(zone.x, zone.y, zone.w, zone.h);
+                ctx.fillStyle = '#f472b6';
+                ctx.font = '12px sans-serif';
+                ctx.fillText('Zone ' + (i + 1), zone.x + 5, zone.y + 15);
+            });
+        }
+
+        // Canvas mouse events
+        document.addEventListener('DOMContentLoaded', () => {
+            const canvas = document.getElementById('roi-canvas-1');
+            if (!canvas) return;
+
+            const video = document.getElementById('video-1');
+            const resizeCanvas = () => {
+                canvas.width = video.offsetWidth;
+                canvas.height = video.offsetHeight;
+                redrawROI(1);
+            };
+            video.onload = resizeCanvas;
+            window.onresize = resizeCanvas;
+            setTimeout(resizeCanvas, 500);
+
+            canvas.onmousedown = (e) => {
+                if (!canvas.classList.contains('drawing')) return;
+                const rect = canvas.getBoundingClientRect();
+                startPoint = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+                isDrawing = true;
+            };
+
+            canvas.onmousemove = (e) => {
+                if (!isDrawing) return;
+                const rect = canvas.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                redrawROI(1);
+                ctx.strokeStyle = '#00d4ff';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([]);
+                ctx.strokeRect(startPoint.x, startPoint.y, x - startPoint.x, y - startPoint.y);
+            };
+
+            canvas.onmouseup = (e) => {
+                if (!isDrawing) return;
+                isDrawing = false;
+                const rect = canvas.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+
+                if (!roiZones[1]) roiZones[1] = [];
+                roiZones[1].push({
+                    x: Math.min(startPoint.x, x),
+                    y: Math.min(startPoint.y, y),
+                    w: Math.abs(x - startPoint.x),
+                    h: Math.abs(y - startPoint.y)
+                });
+
+                canvas.classList.remove('drawing');
+                redrawROI(1);
+                updateROIList();
+                document.getElementById('roi-status-1').textContent = roiZones[1].length + ' zones';
+            };
+
+            // Load saved ROI
+            const saved = localStorage.getItem('roi-zones');
+            if (saved) {
+                roiZones = JSON.parse(saved);
+                updateROIList();
+            }
+        });
+
+        // Stats Update
+        function updateStats() {
+            fetch('/api/stats')
+                .then(r => r.json())
+                .then(data => {
+                    document.getElementById('people-count').textContent = data.people_count;
+                    document.getElementById('vehicle-count').textContent = data.vehicle_count;
+                    document.getElementById('zone-in').textContent = data.zone_in;
+                    document.getElementById('zone-out').textContent = data.zone_out;
+                    document.getElementById('fps-value').textContent = data.fps.toFixed(1);
+                    document.getElementById('fps-display').textContent = data.fps.toFixed(1) + ' FPS';
+                    document.getElementById('conf-value').textContent = data.confidence.toFixed(2);
+
+                    updateBadge('recording-status', data.is_recording);
+                    updateBadge('tracking-status', data.tracking_enabled);
+                    updateBadge('alerts-status', data.alerts_enabled);
+                    updateAlerts(data.recent_alerts);
+                })
+                .catch(() => { });
+        }
+
+        function updateBadge(id, isOn) {
+            const b = document.getElementById(id);
+            b.textContent = isOn ? 'ON' : 'OFF';
+            b.className = 'status-badge ' + (isOn ? 'badge-on' : 'badge-off');
+        }
+
+        function updateAlerts(alerts) {
+            const list = document.getElementById('alerts-list');
+            if (!alerts || alerts.length === 0) {
+                list.innerHTML = '<div class="no-alerts">No alerts triggered</div>';
+                return;
+            }
+            list.innerHTML = alerts.slice(-5).reverse().map(a => `
+                <div class="alert-item">
+                    <div>${a.message}</div>
+                    <div class="alert-time">${new Date(a.timestamp).toLocaleTimeString()}</div>
+                </div>
+            `).join('');
+        }
+
+        setInterval(updateStats, 500);
+        updateStats();
+    </script>
+</body>
+
+</html>
