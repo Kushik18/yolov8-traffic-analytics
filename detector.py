@@ -3,7 +3,6 @@ YOLO Object Detection and Tracking Module
 """
 import cv2
 import numpy as np
-from ultralytics import YOLO
 from typing import List, Dict, Tuple, Optional
 from dataclasses import dataclass, field
 from collections import defaultdict
@@ -133,6 +132,7 @@ class YOLODetector:
         
     def _load_model(self):
         """Load YOLO model with error handling"""
+        from ultralytics import YOLO  # imported here so the tracker works without torch
         try:
             self.model = YOLO(self.model_path)
             print(f"[OK] Model loaded successfully: {self.model_path}")
