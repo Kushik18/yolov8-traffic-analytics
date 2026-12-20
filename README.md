@@ -1,6 +1,12 @@
-# YOLO Object Detection System — Technical Documentation
+# YOLOv8 Traffic Analytics
 
-> A production-ready, real-time object detection pipeline built on **YOLOv8s**, **OpenCV**, and **Flask**. Designed for people/vehicle counting, zone-based traffic analysis, and live web-based monitoring.
+[![tests](https://github.com/Kushik18/yolov8-traffic-analytics/actions/workflows/ci.yml/badge.svg)](https://github.com/Kushik18/yolov8-traffic-analytics/actions/workflows/ci.yml)
+
+Real-time people and vehicle counting from a webcam or video file: **YOLOv8s** detection, a centroid tracker written from scratch, line-crossing counts in each direction, alerts, recording, and a live Flask dashboard.
+
+![YOLOv8s detections with tracker IDs drawn by this project's overlay](docs/detections.jpg)
+
+*This project's overlay on the Ultralytics sample image `bus.jpg`: one bus and four people, each with a tracker ID and confidence.* The full project report is in [docs/report.pdf](docs/report.pdf).
 
 ---
 
@@ -129,60 +135,33 @@ if torch.cuda.is_available():
 
 ## 4. Training Details
 
-This project uses COCO-pretrained weights and does **not perform custom training**. The parameters below are reference values from the YOLOv8s COCO training run published by Ultralytics:
-
-| Parameter | YOLOv8s COCO Training |
-|---|---|
-| Epochs | 300 |
-| Batch size | 128 (across 8× A100 GPUs) |
-| Optimizer | SGD, momentum=0.937, weight decay=0.0005 |
-| Initial learning rate | 0.01 |
-| Final learning rate | 0.01 × (1 − epoch/300)^0.9 (cosine decay) |
-| Image size | 640 × 640 |
-| Hardware | 8× NVIDIA A100 80GB |
-| Training duration | ~24 hours |
-
-For **custom fine-tuning** on a domain-specific dataset, the following CLI command would be used:
-
-```bash
-yolo train model=yolov8s.pt data=custom.yaml epochs=100 batch=16 imgsz=640 lr0=0.001
-```
+No custom training: the project uses the COCO-pretrained `yolov8s.pt` from Ultralytics as is. Its own work is everything after the detector: tracking, counting, alerts, recording and streaming. Fine-tuning on local traffic footage is the obvious next step, because COCO's camera angles and vehicle types differ from Indian street traffic.
 
 ---
 
 ## 5. Performance Metrics
 
-### Pretrained YOLOv8s Baseline (COCO val2017)
+### Detector accuracy
 
-| Metric | Value |
-|---|---|
-| **mAP@50** | 0.480 |
-| **mAP@50:95** | 0.448 |
-| **Precision** | ~0.72 |
-| **Recall** | ~0.56 |
+Ultralytics reports **44.9 mAP@50:95** on COCO val2017 for YOLOv8s. That is their number, not one measured here; this repo has no labelled traffic footage to evaluate on.
 
-*Source: Ultralytics official benchmark.*
+### Inference latency (measured)
 
-### Inference Latency
+`yolov8s.pt`, 640 px input, on the Ultralytics sample image, 40 timed runs after 5 warm-up runs:
 
-Measured on `yolov8s.pt` at 640×640 input:
+| Hardware | Median (pre + inference + post) | p90 | Throughput |
+|---|---|---|---|
+| Intel Core i5-12500H, CPU only, PyTorch 2.10 | **107 ms** | 112 ms | **9.4 fps** |
 
-| Hardware | Latency (preprocess + infer + postprocess) | FPS |
-|---|---|---|
-| NVIDIA RTX 3060 (CUDA) | ~8 ms | ~125 FPS |
-| Intel Core i7 (CPU only) | ~75–120 ms | 8–13 FPS |
+A CUDA build of PyTorch on a GPU is much faster; that was not measured here. The web stream adds a 33 ms frame interval (`time.sleep(0.033)` in `web_server.py`) and JPEG encoding at quality 80.
 
-> The web streaming loop imposes a **33 ms frame interval** (~30 FPS cap) via `time.sleep(0.033)` in `web_server.py`. JPEG encoding quality is set to **80** (`cv2.IMWRITE_JPEG_QUALITY, 80`) to balance bandwidth and visual fidelity.
+### Tests
 
-### Runtime Throughput (This System)
-
-The system measures live FPS using a rolling 1-second counter:
-
-```python
-# From main.py
-if elapsed >= 1.0:
-    self.fps = self.frame_count / elapsed
+```bash
+pytest   # tracker ID assignment and hand-off, max-distance and class checks, line-crossing counts
 ```
+
+The tracker and counter import no model, so the tests run without PyTorch. CI runs them on every push.
 
 ---
 
